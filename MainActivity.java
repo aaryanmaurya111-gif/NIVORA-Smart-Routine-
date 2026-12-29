@@ -1,47 +1,14 @@
 package com.nivora.smartroutine;
-
-import android.app.Activity;
-import android.os.Bundle;
-import android.view.Gravity;
-import android.widget.*;
-import android.graphics.Color;
-
+import android.app.*;import android.os.Bundle;import android.view.Gravity;import android.widget.*;import android.graphics.Color;import android.text.InputType;import java.util.*;
 public class MainActivity extends Activity {
-    @Override protected void onCreate(Bundle b) {
-        super.onCreate(b);
-        Prefs.start(this);
-        Scheduler.scheduleToday(this);
-        Voice.get(this);
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(28, 40, 28, 24);
-        root.setBackgroundColor(Color.rgb(16,24,39));
-        TextView title = new TextView(this);
-        title.setText("⚡ NIVORA Smart Routine");
-        title.setTextColor(Color.WHITE); title.setTextSize(25);
-        TextView sub = new TextView(this);
-        sub.setText("आपका 30 दिन का Electrical Engineering Career Plan");
-        sub.setTextColor(0xFFB8C4D8); sub.setTextSize(15);
-        TextView day = new TextView(this);
-        int d = Prefs.day(this);
-        day.setText("\nDAY " + (d+1) + " / 30\n" + Plan.TOPICS[d] + "\n\nरोज़ के Reminder अपने आप लगेंगे।");
-        day.setTextColor(Color.WHITE); day.setTextSize(19);
-        Button test = new Button(this); test.setText("अभी Reminder जाँचें");
-        test.setOnClickListener(v -> {
-            Voice.speak(this, "NIVORA Smart Routine. अब Electrical Engineering पढ़ने का समय है।");
-            Toast.makeText(this, "Voice test और notification जाँचने के लिए अगला reminder समय देखें।", Toast.LENGTH_LONG).show();
-        });
-        Button restart = new Button(this); restart.setText("30 दिन का प्लान आज से शुरू करें");
-        restart.setOnClickListener(v -> {
-            getSharedPreferences("nivora", MODE_PRIVATE).edit().putLong("start", System.currentTimeMillis()).apply();
-            Scheduler.scheduleToday(this);
-            Toast.makeText(this, "30 दिन का प्लान रीस्टार्ट हुआ।", Toast.LENGTH_LONG).show();
-            recreate();
-        });
-        TextView note = new TextView(this);
-        note.setText("\nReminder समय: 9:00, 10:15, 11:15, 12:00, 1:45, 3:00, 5:00, 6:00, 8:30 और 9:15।\n\nपहली बार ऐप खोलने के बाद Notification channel को Allow रखें। Battery Saver में ऐप को unrestricted / don't optimize करें, यदि फोन यह विकल्प देता है।");
-        note.setTextColor(0xFFD1D5DB); note.setTextSize(14);
-        root.addView(title); root.addView(sub); root.addView(day); root.addView(test); root.addView(restart); root.addView(note);
-        setContentView(root);
-    }
+ LinearLayout root,list; int blue=0xFF8B9CFF;
+ public void onCreate(Bundle b){super.onCreate(b);Prefs.start(this);RoutineStore.all(this);Scheduler.scheduleToday(this);Voice.get(this);render();}
+ TextView text(String s,int size){TextView t=new TextView(this);t.setText(s);t.setTextColor(Color.WHITE);t.setTextSize(size);t.setPadding(4,10,4,10);return t;}
+ Button button(String s,Runnable r){Button b=new Button(this);b.setText(s);b.setOnClickListener(v->r.run());return b;}
+ void render(){root=new LinearLayout(this);root.setOrientation(1);root.setPadding(22,28,22,20);root.setBackgroundColor(0xFF101827);ScrollView sc=new ScrollView(this);LinearLayout content=new LinearLayout(this);content.setOrientation(1);root.addView(content);setContentView(sc);sc.addView(root);
+ content.addView(text("⚡ NIVORA Smart Routine",25));content.addView(text("30 दिन का Electrical Engineering Career Plan",16));content.addView(text("DAY "+(Prefs.day(this)+1)+" / 30\n"+Plan.TOPICS[Prefs.day(this)],19));
+ content.addView(button("＋ नया Reminder / Lesson जोड़ें",()->edit(null)));content.addView(button("अभी आवाज़ जाँचें",()->Voice.speak(this,"नमस्ते। NIVORA में आपका स्वागत है। अब पढ़ाई का समय है।")));content.addView(button("आज के Reminder फिर से सेट करें",()->{Scheduler.scheduleToday(this);Toast.makeText(this,"आज के Reminder सेट हो गए।",Toast.LENGTH_SHORT).show();}));content.addView(text("आपके Reminder और Lessons — Edit / Delete",19));
+ for(RoutineStore.Item x:RoutineStore.all(this)){LinearLayout row=new LinearLayout(this);row.setOrientation(1);row.setPadding(8,8,8,8);row.setBackgroundColor(0xFF1E293B);TextView label=text(x.time+"  •  "+x.title,16);row.addView(label);LinearLayout actions=new LinearLayout(this);actions.addView(button("▶ बोलें",()->Voice.speak(this,x.title)));actions.addView(button("Edit",()->edit(x)));actions.addView(button("Delete",()->new AlertDialog.Builder(this).setMessage("यह Reminder हटाएँ?").setNegativeButton("रहने दें",null).setPositiveButton("Delete",(d,w)->{Scheduler.cancel(this,x.id);ArrayList<RoutineStore.Item>a=RoutineStore.all(this);a.removeIf(z->z.id==x.id);RoutineStore.save(this,a);render();}).show()));row.addView(actions);content.addView(row);}
+ content.addView(text("नोट: समय पर Notification/आवाज़ के लिए फोन की Notification अनुमति और बैटरी सेटिंग सही रखें। Android कभी-कभी लॉक स्क्रीन पर ऐप खोलने से रोक सकता है।",14)); }
+ void edit(RoutineStore.Item old){LinearLayout box=new LinearLayout(this);box.setOrientation(1);EditText time=new EditText(this);time.setSingleLine();time.setHint("समय HH:MM जैसे 09:30");time.setInputType(InputType.TYPE_CLASS_DATETIME);EditText title=new EditText(this);title.setHint("Reminder या Lesson लिखें");title.setMinLines(3);title.setText(old==null?"":old.title);if(old!=null)time.setText(old.time);box.addView(time);box.addView(title);new AlertDialog.Builder(this).setTitle(old==null?"नया Reminder":"Reminder Edit करें").setView(box).setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{String tm=time.getText().toString().trim(),tx=title.getText().toString().trim();if(!tm.matches("([01]\\d|2[0-3]):[0-5]\\d")||tx.isEmpty()){Toast.makeText(this,"समय HH:MM और Lesson भरें।",Toast.LENGTH_LONG).show();return;}ArrayList<RoutineStore.Item>a=RoutineStore.all(this);int id=old==null?RoutineStore.nextId(this):old.id;if(old!=null)Scheduler.cancel(this,id);a.removeIf(z->z.id==id);a.add(new RoutineStore.Item(id,tm,tx));RoutineStore.save(this,a);Scheduler.scheduleToday(this);render();}).show();}
 }
